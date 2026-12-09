@@ -1,4 +1,4 @@
-"""Visual Studio Pylance probe. Execute Rhino code only through Rhino VS Bridge."""
+"""Visual Studio Pylance probe. Execute Rhino code only through Rhino Dock."""
 
 import Rhino
 import Rhino.Geometry as rg

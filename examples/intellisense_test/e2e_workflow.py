@@ -8,7 +8,7 @@ import scriptcontext as sc
 # During the save-before-run GUI test this value is edited without saving first.
 TOKEN = "SAVED_VERSION"
 POINT = Rhino.Geometry.Point3d(125.0, 250.0, 75.0)
-OBJECT_NAME = "RhinoVSBridge E2E " + TOKEN
+OBJECT_NAME = "RhinoDock E2E " + TOKEN
 
 attributes = Rhino.DocObjects.ObjectAttributes()
 attributes.Name = OBJECT_NAME
@@ -18,6 +18,6 @@ if object_id == System.Guid.Empty:
 
 sc.doc.Views.Redraw()
 print(
-    "RHINOVSBRIDGE_E2E_SUCCESS "
+    "RHINODOCK_E2E_SUCCESS "
     f"token={TOKEN} object_id={object_id} point=({POINT.X}, {POINT.Y}, {POINT.Z})"
 )

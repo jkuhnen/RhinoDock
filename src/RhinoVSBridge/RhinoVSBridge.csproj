@@ -42,4 +42,7 @@
                   DestinationFile="$(IntermediateOutputPath)RhinoDockPythonProject.zip"
                   Overwrite="true" />
   </Target>
+  <Target Name="NormalizeRhinoDockVsixTemplatePaths" AfterTargets="Build">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\tools\normalize_vsix_template_paths.ps1&quot; &quot;$(TargetDir)$(AssemblyName).vsix&quot;" />
+  </Target>
 </Project>

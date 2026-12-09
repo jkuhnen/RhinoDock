@@ -1,7 +1,7 @@
 <VSTemplate Version="3.0.0" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005" Type="Project">
   <TemplateData>
     <Name>Rhino Dock Python Project</Name>
-    <Description>Python 3 scripts for Rhino 8 using Rhino Dock in Visual Studio.</Description>
+    <Description>Python 3 scripts for Rhino 8 and Rhino 9 using Rhino Dock in Visual Studio.</Description>
     <ProjectType>Python</ProjectType>
     <ProjectSubType></ProjectSubType>
     <SortOrder>1000</SortOrder>

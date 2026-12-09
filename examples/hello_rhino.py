@@ -1,4 +1,4 @@
-"""Rhino 8 / CPython 3.9 smoke test. Execute from Visual Studio via Rhino VS Bridge."""
+"""Rhino 8/9 CPython smoke test. Execute from Visual Studio via Rhino Dock."""
 import rhinoscriptsyntax as rs
 import Rhino
 

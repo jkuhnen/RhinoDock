@@ -1,8 +1,8 @@
 # Rhino Dock
 
-**Python development for Rhino 8 in Microsoft Visual Studio.**
+**Python development for Rhino 8 and Rhino 9 in Microsoft Visual Studio 2026.**
 
-Rhino Dock connects Microsoft Visual Studio 2026 to Rhino 8's CPython 3 environment. Edit Python scripts with project-based IntelliSense and execute them directly in Rhino.
+Rhino Dock detects running Rhino 8 and Rhino 9 instances, selects the matching RhinoCode CLI and Python 3.9/3.13 environment, configures project-based IntelliSense, and executes Python scripts directly in Rhino.
 
 ## Features
 
@@ -15,16 +15,16 @@ Rhino Dock connects Microsoft Visual Studio 2026 to Rhino 8's CPython 3 environm
 
 ## Getting started
 
-1. Install Visual Studio 2026 with the Python development workload and Rhino 8.
+1. Install Visual Studio 2026 with the Python development workload and Rhino 8, Rhino 9, or both.
 2. Install Rhino Dock.
 3. In Rhino, open ScriptEditor once and run `StartScriptServer`.
-4. Create a Rhino Dock Python Project; Rhino 8 IntelliSense is configured automatically if ScriptEditor has generated the local stubs.
+4. Create a Rhino Dock Python Project; Rhino 8/9 IntelliSense is configured automatically if ScriptEditor has generated the local stubs.
 5. For existing Python projects, use **Tools > Rhino: Configure Project IntelliSense**.
 6. Press **Shift+F2** in a saved Python script.
 
 ## Notes
 
-Rhino 8.11 or later is required; the extension has been manually tested with Rhino 8.36 and Visual Studio 2026. Support for Visual Studio 2022 has not been manually verified. Standalone Python file IntelliSense and breakpoint debugging are not currently supported.
+Rhino 8.11 or later or Rhino 9 is required. Rhino 8 and Rhino 9 execution have been manually tested with Visual Studio 2026. Support for Visual Studio 2022 has not been manually verified. Standalone Python files can be executed, but IntelliSense requires a Python project. Breakpoint debugging is not supported.
 
 Rhino Dock was inspired by the older IronPython-based RhinoPythonForVS. It is an independent implementation using RhinoCode and does not reuse source code from that project.
 

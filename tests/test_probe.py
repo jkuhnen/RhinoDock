@@ -34,7 +34,7 @@ class RhinoCliProbeTests(unittest.TestCase):
         return str(exe)
 
     def test_instance_parsing_and_run_with_spaces(self):
-        with tempfile.TemporaryDirectory(prefix="rhino bridge ") as tmp:
+        with tempfile.TemporaryDirectory(prefix="rhino dock ") as tmp:
             cli = self.make_fake_cli(tmp)
             instances = probe_rhinocode.list_instances(cli)
             self.assertEqual(instances[0]["pipeId"], "pipe xyz")

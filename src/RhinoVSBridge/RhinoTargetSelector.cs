@@ -43,7 +43,8 @@ namespace RhinoVSBridge
                 }
                 return new RhinoTargetResolution
                 {
-                    Kind = RhinoTargetResolutionKind.SelectedInstanceUnavailable,
+                    Kind = RhinoTargetResolutionKind.Automatic,
+                    Instance = instances.OrderBy(instance => instance.PipeId, StringComparer.Ordinal).First(),
                     UnavailablePipeId = selectedPipeId
                 };
             }

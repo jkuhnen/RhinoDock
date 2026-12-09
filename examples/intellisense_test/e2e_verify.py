@@ -3,7 +3,7 @@
 import scriptcontext as sc
 
 
-PREFIX = "RhinoVSBridge E2E "
+PREFIX = "RhinoDock E2E "
 matches = []
 for rhino_object in sc.doc.Objects:
     name = rhino_object.Attributes.Name or ""
@@ -11,6 +11,6 @@ for rhino_object in sc.doc.Objects:
         point = rhino_object.Geometry.Location
         matches.append((name, point.X, point.Y, point.Z))
 
-print(f"RHINOVSBRIDGE_E2E_OBJECT_COUNT={len(matches)}")
+print(f"RHINODOCK_E2E_OBJECT_COUNT={len(matches)}")
 for match in matches:
-    print(f"RHINOVSBRIDGE_E2E_OBJECT={match}")
+    print(f"RHINODOCK_E2E_OBJECT={match}")
