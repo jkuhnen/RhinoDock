@@ -168,9 +168,14 @@ class IntegrationContractTests(unittest.TestCase):
 
     def test_vsix_template_packaging_normalizes_vssdk_relative_paths(self):
         workflow = (ROOT / ".github/workflows/build-vsix.yml").read_text(encoding="utf-8")
+        project = (ROOT / "src/RhinoVSBridge/RhinoVSBridge.csproj").read_text(encoding="utf-8")
+        powershell_normalizer = ROOT / "tools/normalize_vsix_template_paths.ps1"
         normalizer = ROOT / "tools/normalize_vsix_template_paths.py"
         self.assertTrue(normalizer.is_file())
-        self.assertIn("normalize_vsix_template_paths.py", workflow)
+        self.assertTrue(powershell_normalizer.is_file())
+        self.assertIn('Target Name="NormalizeRhinoDockVsixTemplatePaths" AfterTargets="Build"', project)
+        self.assertIn("normalize_vsix_template_paths.ps1", project)
+        self.assertNotIn("normalize_vsix_template_paths.py", workflow)
         self.assertIn("RelativePathOnDisk must be relative to the ProjectTemplates asset root", workflow)
         self.assertIn("ProjectTemplates/Python/RhinoDockPythonProject/RhinoDockPython.vstemplate", workflow)
 
