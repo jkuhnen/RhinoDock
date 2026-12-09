@@ -1,10 +1,10 @@
-# Visual Studio 2026 Pylance and Rhino 8 IntelliSense
+# Visual Studio 2026 Pylance and Rhino 8/9 IntelliSense
 
 Verified on 2026-10-15 with Visual Studio Community 2026 18.11, PTVS, Pylance
 2026.3.1 (Pyright 1.1.411), Rhino 8.35, and Rhino's CPython 3.9 stub tree.
 This document concerns Visual Studio, not Visual Studio Code.
 
-## Automatic setup for new Rhino Dock projects (v0.6.0)
+## Automatic setup for new Rhino Dock projects (v0.7.0)
 
 The **Rhino Dock Python Project** template now includes a Visual Studio `IWizard`
 extension that discovers locally generated RhinoCode typing directories **before**
@@ -21,9 +21,26 @@ path will be present; after Rhino has generated its stubs, use
 **Tools > Rhino: Configure Project IntelliSense** once and reopen the solution.
 The same manual command remains appropriate for existing Python projects.
 
+When a Python project is already loaded, Rhino Dock updates the PTVS
+`SearchPath` property through Visual Studio's `IVsBuildPropertyStorage` project
+hierarchy API. It does not rewrite the open `.pyproj` behind Visual Studio, so
+switching between Rhino 8 and Rhino 9 does not trigger a conflicting-file
+modification dialog or discard unsaved project changes. If a project type does
+not expose that supported property store, Rhino Dock reports that no change was
+made rather than falling back to an external file rewrite.
+
 This automatic setup has automated contract/build coverage. It requires a
 manual end-to-end verification of a newly created project in Visual Studio
-2026 before v0.6.0 is released publicly.
+2026 before v0.7.0 is released publicly.
+
+## Standalone Python files
+
+Rhino Dock configures PTVS search paths through the supported Python project
+system (`.pyproj`). Visual Studio does not expose an equivalent supported
+project-search-path API for an arbitrary standalone `.py` document. Rhino Dock
+therefore does not rewrite global settings or use editor-file workarounds for
+standalone files. Open the file in a Python project to enable Rhino IntelliSense;
+script execution from a standalone saved file remains available.
 
 ## How PTVS passes paths to Pylance
 

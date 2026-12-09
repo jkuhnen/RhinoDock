@@ -35,12 +35,12 @@ not inferred from unit tests:
   verifier found the named point at `(125, 250, 75)` in the selected Rhino
   document.
 - A successful script's Unicode `print` text, target PID/pipe, exit code zero,
-  and completion marker appeared in **Output > Rhino VS Bridge**.
+  and completion marker appeared in **Output > Rhino Dock**.
 - `e2e_print_and_error.py` printed before raising its intentional exception.
   Visual Studio displayed the `RuntimeError`, traceback, original source path,
   and original line 4, followed by exit code 1 and an actionable error dialog.
 - A script copied to a path containing spaces and Unicode characters
-  (`Rhino VS Bridge Grüße 世界\mein Test ü.py`) executed successfully.
+  (`Rhino Dock Grüße 世界\mein Test ü.py`) executed successfully.
 - With two Rhino instances running, the second pipe was explicitly selected.
   Only that instance gained the test point; the primary instance's object count
   was unchanged.

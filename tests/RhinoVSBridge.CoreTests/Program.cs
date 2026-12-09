@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Threading.Tasks;
+using System.Xml;
 
 namespace RhinoVSBridge
 {
@@ -33,7 +35,7 @@ namespace RhinoVSBridge
                     var run = cli.RunScriptAsync(Path.GetFullPath(args[2]), args[1], output =>
                     {
                         Console.Write(output.Text);
-                        if (output.Text.Contains("RHINOVSBRIDGE_STREAM_STARTED")) firstOutput.TrySetResult(true);
+                        if (output.Text.Contains("RHINODOCK_STREAM_STARTED")) firstOutput.TrySetResult(true);
                         return Task.CompletedTask;
                     }, cancellation.Token);
                     var ready = await Task.WhenAny(firstOutput.Task, Task.Delay(10000));
@@ -70,6 +72,8 @@ namespace RhinoVSBridge
                 ("Run command targets exactly one pipe", TestRunArguments),
                 ("RhinoCode JSON accepts prefixes and added fields", TestInstanceParsing),
                 ("RhinoCode JSON rejects malformed output", TestMalformedInstanceOutput),
+                ("Rhino 8 and Rhino 9 versions are detected from process metadata", TestRhinoVersionDetection),
+                ("The selected Rhino version resolves its matching CLI and Python environment", TestRhinoEnvironmentResolution),
                 ("Command output keeps stdout, traceback text, and exit code", TestCommandOutput),
                 ("Python traceback parsing preserves Unicode and special paths", TestTracebackPathParsing),
                 ("Python traceback parsing selects the innermost user frame", TestTracebackFrameSelection),
@@ -77,10 +81,12 @@ namespace RhinoVSBridge
                 ("Malformed tracebacks are ignored and line conversion is zero-based", TestMalformedTracebacks),
                 ("Error List navigation preserves Python line numbers", TestErrorListNavigationLines),
                 ("Missing RhinoCode executable produces actionable error", TestMissingExecutable),
-                ("Target selection never falls back from a disconnected explicit instance", TestTargetSelection),
+                ("Target selection falls back from a disconnected explicit instance", TestTargetSelection),
                 ("Search path reconciliation removes only obsolete Rhino paths", TestPathReconciliation),
                 ("Python project update creates backup and preserves custom paths", TestProjectUpdate),
+                ("Loaded Python project reconciliation does not rewrite the project file", TestLoadedProjectReconciliation),
                 ("New project typing shim is created without editing the project", TestProjectTemplateTypingShim),
+                ("Built VSIX contains one resolvable Python project template", TestBuiltVsixTemplate),
                 ("Script execution supports an infinite transport wait", TestLongRunningTransport),
                 ("CPython runner preserves source paths and supports streaming cancellation", TestRunnerContract),
                 ("Runner startup acknowledgment completes successfully", TestSuccessfulStartup),
@@ -160,6 +166,50 @@ namespace RhinoVSBridge
                 "Unexpected JSON output");
         }
 
+        private static Task TestRhinoVersionDetection()
+        {
+            Equal(RhinoVersion.Rhino8,
+                RhinoVersionDetector.Detect(@"C:\Program Files\Rhino 8\System\Rhino.exe"));
+            Equal(RhinoVersion.Rhino9,
+                RhinoVersionDetector.Detect(@"C:\Program Files\Rhino 9\System\Rhino.exe"));
+            Equal(RhinoVersion.Rhino9,
+                RhinoVersionDetector.Detect(@"C:\Program Files\Rhinoceros\System\Rhino.exe",
+                    "Rhinoceros", "9.0.0.0"));
+            Equal(RhinoVersion.Unknown,
+                RhinoVersionDetector.Detect(@"C:\Program Files\Rhino\System\Rhino.exe"));
+            return Task.CompletedTask;
+        }
+
+        private static Task TestRhinoEnvironmentResolution()
+        {
+            var rhino9Cli = Path.Combine(Path.GetTempPath(), "Rhino 9", "System", "rhinocode.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(rhino9Cli)!);
+            File.WriteAllText(rhino9Cli, string.Empty);
+            try
+            {
+                var matching = RhinoEnvironmentResolver.FindCli(RhinoVersion.Rhino9, new[] { rhino9Cli });
+                Equal(rhino9Cli, matching);
+
+                var instance = new RhinoInstance { PipeId = "rhino-9", ProcessId = 9 };
+                var environment = RhinoEnvironmentResolver.Resolve(instance,
+                    @"C:\Program Files\Rhino 8\System\rhinocode.exe",
+                    _ => @"C:\Program Files\Rhino 9\System\Rhino.exe",
+                    new[] { rhino9Cli });
+                Equal(RhinoVersion.Rhino9, environment.Version);
+                Contains("py313-rh9", environment.PythonRoot);
+                Equal(rhino9Cli, environment.CliPath);
+                Contains("py39-rh8", IntelliSensePaths.GetPythonRoot(RhinoVersion.Rhino8));
+                Equal("rhino-9", RhinoEnvironmentResolver.GetSelectedPipeId(environment));
+                True(RhinoEnvironmentResolver.GetSelectedPipeId(new RhinoInstance()) == null,
+                    "Selection handoff must reject non-environment dialog items.");
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(Path.GetDirectoryName(rhino9Cli)!)!, true);
+            }
+            return Task.CompletedTask;
+        }
+
         private static Task TestCommandOutput()
         {
             var result = new CommandResult
@@ -182,7 +232,7 @@ namespace RhinoVSBridge
                 "Traceback (most recent call last):\r\n" +
                 "  File \"" + path + "\", line 7, in <module>\r\n" +
                 "    raise RuntimeError('boom')\r\n" +
-                "RuntimeError: RhinoVSBridge error handling test\r\n");
+                "RuntimeError: Rhino Dock error handling test\r\n");
 
             Equal(1, traceback.Frames.Count);
             Equal(1, traceback.UserFacingFrames.Count);
@@ -190,7 +240,7 @@ namespace RhinoVSBridge
             Equal(7, traceback.PrimaryFrame?.PythonLineNumber);
             Equal(6, traceback.PrimaryFrame?.VisualStudioLineNumber);
             Equal("<module>", traceback.PrimaryFrame?.FunctionName);
-            Equal("RuntimeError: RhinoVSBridge error handling test", traceback.ExceptionMessage);
+            Equal("RuntimeError: Rhino Dock error handling test", traceback.ExceptionMessage);
             return Task.CompletedTask;
         }
 
@@ -300,10 +350,13 @@ namespace RhinoVSBridge
                 RhinoTargetSelector.Resolve(multiple, "pipe-second").Kind);
 
             var disconnected = RhinoTargetSelector.Resolve(new[] { first }, "pipe-second");
-            Equal(RhinoTargetResolutionKind.SelectedInstanceUnavailable, disconnected.Kind);
+            Equal(RhinoTargetResolutionKind.Automatic, disconnected.Kind);
             Equal("pipe-second", disconnected.UnavailablePipeId);
-            True(disconnected.Instance == null,
-                "A disconnected explicit selection must never fall back to another Rhino instance.");
+            Equal("pipe-first", disconnected.Instance?.PipeId);
+
+            var replaced = RhinoTargetSelector.Resolve(new[] { second, first }, "pipe-missing");
+            Equal(RhinoTargetResolutionKind.Automatic, replaced.Kind);
+            Equal("pipe-first", replaced.Instance?.PipeId);
 
             var automatic = RhinoTargetSelector.Resolve(new[] { first }, null);
             Equal(RhinoTargetResolutionKind.Automatic, automatic.Kind);
@@ -366,6 +419,87 @@ namespace RhinoVSBridge
             finally
             {
                 Directory.Delete(folder, recursive: true);
+            }
+            return Task.CompletedTask;
+        }
+
+        private static Task TestLoadedProjectReconciliation()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "RhinoDock-loaded-project-" + Guid.NewGuid());
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var project = Path.Combine(folder, "Loaded.pyproj");
+                var original = "<Project><PropertyGroup><SearchPath>C:\\Custom;C:\\Users\\Test User\\.rhinocode\\py39-rh8\\site-stubs\\rhino3d-8.30</SearchPath></PropertyGroup></Project>";
+                File.WriteAllText(project, original);
+                string? persisted = null;
+                var result = IntelliSensePaths.ConfigureLoadedPythonProject(project,
+                    "C:\\Custom;C:\\Users\\Test User\\.rhinocode\\py39-rh8\\site-stubs\\rhino3d-8.30",
+                    new[] { @"C:\Users\Test User\.rhinocode\py39-rh8\site-stubs\rhino3d-8.35" },
+                    @"C:\Users\Test User\.rhinocode\py39-rh8", value => persisted = value);
+
+                True(persisted != null, "The project-system callback should receive the reconciled SearchPath.");
+                Contains("C:\\Custom", persisted!);
+                Contains("rhino3d-8.35", persisted!);
+                True(!persisted!.Contains("rhino3d-8.30"), "The obsolete Rhino path was retained.");
+                Equal(original, File.ReadAllText(project));
+                True(!File.Exists(project + ".rhino-dock.bak"),
+                    "Loaded-project reconciliation must not create a direct-write backup.");
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            return Task.CompletedTask;
+        }
+
+        private static Task TestBuiltVsixTemplate()
+        {
+            var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Debug";
+            var repository = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+            var vsix = Path.Combine(repository, "src", "RhinoVSBridge", "bin", configuration,
+                "net48", "RhinoVSBridge.vsix");
+            True(File.Exists(vsix), "The generated VSIX was not found: " + vsix);
+
+            using (var archive = ZipFile.OpenRead(vsix))
+            {
+                var templateEntries = archive.Entries
+                    .Where(entry => entry.FullName.EndsWith(".vstemplate", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                Equal(1, templateEntries.Count);
+                var templatePath = templateEntries[0].FullName.Replace('\\', '/');
+                True(templatePath == "ProjectTemplates/Python/RhinoDockPythonProject/RhinoDockPython.vstemplate",
+                    "Unexpected template path: " + templatePath);
+                True(archive.GetEntry("ProjectTemplates/Python/RhinoDockPythonProject/RhinoDockPython.pyproj") != null,
+                    "The packaged Python project file is missing.");
+                True(archive.GetEntry("ProjectTemplates/Python/RhinoDockPythonProject/main.py") != null,
+                    "The packaged main.py file is missing.");
+
+                var indexEntry = archive.GetEntry("ProjectTemplates/templateManifest0.noloc.vstman");
+                True(indexEntry != null, "The packaged template manifest is missing.");
+                using (var reader = new StreamReader(indexEntry!.Open()))
+                {
+                    var index = new XmlDocument();
+                    index.LoadXml(reader.ReadToEnd());
+                    var relative = index.SelectSingleNode("//*[local-name()='RelativePathOnDisk']")?.InnerText;
+                    True(!string.IsNullOrWhiteSpace(relative), "RelativePathOnDisk is missing.");
+                    True(!relative!.StartsWith("ProjectTemplates", StringComparison.OrdinalIgnoreCase),
+                        "RelativePathOnDisk contains a duplicated template-root prefix.");
+                    var declared = "ProjectTemplates/" + relative.Replace('\\', '/') + "/RhinoDockPython.vstemplate";
+                    True(archive.GetEntry(declared) != null, "Template manifest points to a missing file: " + declared);
+                }
+
+                using (var reader = new StreamReader(templateEntries[0].Open()))
+                {
+                    var template = new XmlDocument();
+                    template.LoadXml(reader.ReadToEnd());
+                    var assembly = template.SelectSingleNode("//*[local-name()='WizardExtension']/*[local-name()='Assembly']")?.InnerText;
+                    var wizard = template.SelectSingleNode("//*[local-name()='WizardExtension']/*[local-name()='FullClassName']")?.InnerText;
+                    Equal("RhinoVSBridge, Version=0.6.0.0, Culture=neutral, PublicKeyToken=b9cd0dfbf46267fd", assembly);
+                    Equal("RhinoVSBridge.RhinoDockProjectWizard", wizard);
+                    Equal("RhinoDockPython.pyproj", template.SelectSingleNode("//*[local-name()='Project']")?.Attributes?["File"]?.Value);
+                    Equal("main.py", template.SelectSingleNode("//*[local-name()='ProjectItem']")?.InnerText);
+                }
             }
             return Task.CompletedTask;
         }

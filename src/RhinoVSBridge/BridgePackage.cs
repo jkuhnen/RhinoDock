@@ -10,12 +10,13 @@ using System.Windows.Forms;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Task = System.Threading.Tasks.Task;
 
 namespace RhinoVSBridge
 {
     [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-    [InstalledProductRegistration("Rhino Dock", "Rhino 8 CPython execution for Visual Studio", "0.6.0")]
+    [InstalledProductRegistration("Rhino Dock", "Rhino 8/9 CPython execution for Visual Studio", "0.7.0")]
     [ProvideBindingPath]
     [ProvideMenuResource("RhinoVSBridge.CTMENU", 1)]
     [Guid(PackageGuid)]
@@ -32,6 +33,9 @@ namespace RhinoVSBridge
         private DTE2? _dte;
         private OutputWindowPane? _output;
         private RhinoErrorList? _errors;
+        private Events2? _events;
+        private SolutionEvents? _solutionEvents;
+        private bool _configuringProjects;
 
         protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
         {
@@ -48,6 +52,8 @@ namespace RhinoVSBridge
             Register(commands, 0x0103, ShowDiagnosticsAsync);
             Register(commands, 0x0104, ChooseExecutableAsync);
             Register(commands, 0x0105, CancelActiveAsync);
+            AttachProjectEvents();
+            QueueProjectConfiguration();
 
             var removed = ExecutionWorkspace.CleanupCompleted(DateTime.UtcNow, TimeSpan.FromDays(1));
             var incomplete = ExecutionWorkspace.FindIncomplete();
@@ -104,12 +110,13 @@ namespace RhinoVSBridge
             try
             {
                 if (hadUnsavedChanges) await LogAsync("Saved unsaved changes: " + file + "\r\n");
-                var instances = await _cli.ListInstancesAsync();
+                var environments = await RhinoEnvironmentResolver.DiscoverAsync(_cli);
+                var instances = environments.Select(environment => environment.Instance).ToList();
                 var resolution = RhinoTargetSelector.Resolve(instances, _pipeId);
                 if (resolution.Kind == RhinoTargetResolutionKind.NoInstances)
                 {
                     _pipeId = null;
-                    throw new InvalidOperationException("No Rhino script server found. Run StartScriptServer in Rhino 8 first.");
+                    throw new InvalidOperationException("No Rhino script server found. Run StartScriptServer in Rhino 8 or Rhino 9 first.");
                 }
                 if (resolution.Kind == RhinoTargetResolutionKind.SelectedInstanceUnavailable)
                 {
@@ -123,11 +130,14 @@ namespace RhinoVSBridge
                 if (resolution.Kind == RhinoTargetResolutionKind.SelectionRequired)
                 {
                     await JoinableTaskFactory.SwitchToMainThreadAsync();
-                    var chosenPipe = ChooseInstance(instances);
+                    var chosenPipe = ChooseInstance(environments);
                     if (chosenPipe == null) return;
                     target = instances.First(instance => instance.PipeId == chosenPipe);
                 }
                 if (target == null) return;
+                var environment = environments.First(environment => environment.Instance.PipeId == target.PipeId);
+                ApplyEnvironment(environment);
+                QueueProjectConfiguration();
                 var pipeId = target.PipeId;
                 _pipeId = pipeId;
                 var canCancel = string.Equals(Path.GetExtension(file), ".py", StringComparison.OrdinalIgnoreCase);
@@ -292,6 +302,11 @@ namespace RhinoVSBridge
         {
             if (disposing)
             {
+                if (_solutionEvents != null)
+                {
+                    _solutionEvents.Opened -= OnSolutionOpened;
+                    _solutionEvents.ProjectAdded -= OnProjectAdded;
+                }
                 _executions.Dispose();
                 if (_errors != null)
                 {
@@ -350,33 +365,36 @@ namespace RhinoVSBridge
 
         private async Task<bool> IsInstanceAvailableAsync(string pipeId)
         {
-            try { return (await _cli.ListInstancesAsync()).Any(x => x.PipeId == pipeId); }
+            try { return (await RhinoEnvironmentResolver.DiscoverAsync(_cli)).Any(x => x.Instance.PipeId == pipeId); }
             catch { return false; }
         }
 
         private async Task SelectInstanceAsync()
         {
-            var instances = await _cli.ListInstancesAsync();
+            var environments = await RhinoEnvironmentResolver.DiscoverAsync(_cli);
             await JoinableTaskFactory.SwitchToMainThreadAsync();
-            if (instances.Count == 0)
+            if (environments.Count == 0)
             {
-                MessageBox.Show("No Rhino instances found. Run StartScriptServer in Rhino 8.", "Rhino Dock");
+                MessageBox.Show("No Rhino instances found. Run StartScriptServer in Rhino 8 or Rhino 9.", "Rhino Dock");
                 return;
             }
-            var selected = ChooseInstance(instances);
+            var selected = ChooseInstance(environments);
             if (selected != null)
             {
                 _pipeId = selected;
-                await LogAsync("Selected Rhino: " + _pipeId + "\r\n");
+                var environment = environments.First(item => item.Instance.PipeId == selected);
+                ApplyEnvironment(environment);
+                QueueProjectConfiguration();
+                await LogAsync("Selected Rhino " + FormatVersion(environment.Version) + ": " + _pipeId + "\r\n");
             }
         }
 
-        private static string? ChooseInstance(IReadOnlyList<RhinoInstance> instances)
+        private static string? ChooseInstance(IReadOnlyList<RhinoEnvironment> environments)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             using (var dialog = new Form
             {
-                Text = "Select Rhino 8 Instance",
+                Text = "Select Rhino Instance",
                 StartPosition = FormStartPosition.CenterParent,
                 Width = 760,
                 Height = 210,
@@ -390,7 +408,7 @@ namespace RhinoVSBridge
                     DropDownStyle = ComboBoxStyle.DropDownList,
                     Left = 18, Top = 35, Width = 710
                 };
-                picker.Items.AddRange(instances.Cast<object>().ToArray());
+                picker.Items.AddRange(environments.Cast<object>().ToArray());
                 picker.SelectedIndex = 0;
                 var label = new Label { Left = 18, Top = 12, AutoSize = true, Text = "Choose the Rhino window that should execute scripts:" };
                 var ok = new Button { Text = "Use Selected Instance", DialogResult = DialogResult.OK, Left = 495, Top = 93, Width = 155 };
@@ -398,17 +416,22 @@ namespace RhinoVSBridge
                 dialog.Controls.AddRange(new Control[] { label, picker, ok, cancel });
                 dialog.AcceptButton = ok;
                 dialog.CancelButton = cancel;
-                return dialog.ShowDialog() == DialogResult.OK ? (picker.SelectedItem as RhinoInstance)?.PipeId : null;
+                return dialog.ShowDialog() == DialogResult.OK
+                    ? RhinoEnvironmentResolver.GetSelectedPipeId(picker.SelectedItem)
+                    : null;
             }
         }
 
         private async Task SetupIntelliSenseAsync()
         {
             await JoinableTaskFactory.SwitchToMainThreadAsync();
-            var paths = IntelliSensePaths.Discover();
+            var environments = await RhinoEnvironmentResolver.DiscoverAsync(_cli);
+            var environment = environments.FirstOrDefault(item => item.Instance.PipeId == _pipeId) ??
+                (environments.Count == 1 ? environments[0] : null);
+            var paths = environment?.IntelliSensePaths ?? IntelliSensePaths.DiscoverPreferred();
             if (paths.Count == 0)
             {
-                MessageBox.Show("No Rhino 8 Python stubs found. Open Rhino's ScriptEditor once, then try again.",
+                MessageBox.Show("No Rhino Python stubs found. Open Rhino's ScriptEditor once, then try again.",
                     "Rhino Dock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -427,13 +450,18 @@ namespace RhinoVSBridge
                 return;
             }
             var confirmation = MessageBox.Show(
-                "Configure Rhino 8 CPython IntelliSense for:\r\n" + projectFile +
+                "Configure Rhino " + FormatVersion(environment?.Version ?? RhinoVersion.Unknown) + " CPython IntelliSense for:\r\n" + projectFile +
                 "\r\n\r\nA .rhino-dock.bak backup (with a numbered suffix if one exists) will be made first. " +
                 "The command updates the discovered Rhino paths, removes obsolete paths managed by Rhino Dock, and adds a project-local " +
                 "scriptcontext typing shim. Close and reopen the solution afterward.",
                 "Rhino Dock", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
             if (confirmation != DialogResult.OK) return;
-            var result = IntelliSensePaths.ConfigurePythonProject(projectFile, paths);
+            if (!TryConfigureLoadedPythonProject(project, paths, environment?.PythonRoot, out var result))
+            {
+                MessageBox.Show("Visual Studio did not expose a supported project-system property store for this Python project. " +
+                    "No project file was changed.", "Rhino Dock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             MessageBox.Show("Added " + result.AddedPaths + " and removed " + result.RemovedPaths +
                 " obsolete Rhino Python search paths. " +
                 (result.CompatibilityStubWritten ? "Created the scriptcontext typing shim. " : string.Empty) +
@@ -442,16 +470,123 @@ namespace RhinoVSBridge
                 "Rhino Dock", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        private void AttachProjectEvents()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (_dte == null) return;
+            _events = (Events2)_dte.Events;
+            _solutionEvents = _events.SolutionEvents;
+            _solutionEvents.Opened += OnSolutionOpened;
+            _solutionEvents.ProjectAdded += OnProjectAdded;
+        }
+
+        private void OnSolutionOpened() => QueueProjectConfiguration();
+
+        private void OnProjectAdded(Project project) => QueueProjectConfiguration();
+
+        private void QueueProjectConfiguration()
+        {
+            _ = JoinableTaskFactory.RunAsync(async () =>
+            {
+                try { await ConfigureOpenPythonProjectsAsync(); }
+                catch (Exception ex) { await LogAsync("Automatic Rhino IntelliSense setup skipped: " + ex.Message + "\r\n"); }
+            });
+        }
+
+        private async Task ConfigureOpenPythonProjectsAsync()
+        {
+            if (_configuringProjects || _dte == null) return;
+            _configuringProjects = true;
+            try
+            {
+                var environments = await RhinoEnvironmentResolver.DiscoverAsync(_cli);
+                var environment = environments.FirstOrDefault(item => item.Instance.PipeId == _pipeId) ??
+                    (environments.Count == 1 ? environments[0] :
+                        (!string.IsNullOrWhiteSpace(_pipeId)
+                            ? environments.OrderBy(item => item.Instance.PipeId, StringComparer.Ordinal).FirstOrDefault()
+                            : null));
+                var pythonRoot = environment?.PythonRoot ?? IntelliSensePaths.GetPreferredPythonRoot();
+                var paths = environment?.IntelliSensePaths ?? IntelliSensePaths.Discover(pythonRoot);
+                if (paths.Count == 0) return;
+                if (environment != null) ApplyEnvironment(environment);
+
+                await JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (_dte.Solution == null || !_dte.Solution.IsOpen) return;
+                foreach (Project project in _dte.Solution.Projects)
+                {
+                    var projectFile = project.FullName;
+                    if (string.IsNullOrWhiteSpace(projectFile) ||
+                        !projectFile.EndsWith(".pyproj", StringComparison.OrdinalIgnoreCase) ||
+                        !File.Exists(projectFile)) continue;
+                    if (!TryConfigureLoadedPythonProject(project, paths, pythonRoot, out var result))
+                    {
+                        await LogAsync("Visual Studio did not expose a supported project-system property store for " +
+                            projectFile + "; no project file was changed.\r\n");
+                        continue;
+                    }
+                    if (result.AddedPaths > 0 || result.RemovedPaths > 0 || result.CompatibilityStubWritten)
+                        await LogAsync("Configured Rhino " + FormatVersion(environment?.Version ??
+                            (pythonRoot.IndexOf("py313-rh9", StringComparison.OrdinalIgnoreCase) >= 0
+                                ? RhinoVersion.Rhino9 : RhinoVersion.Rhino8)) +
+                            " Python IntelliSense: " + projectFile + "\r\n");
+                }
+            }
+            finally { _configuringProjects = false; }
+        }
+
+        private bool TryConfigureLoadedPythonProject(Project? project, IReadOnlyList<string> paths,
+            string? pythonRoot, out IntelliSensePaths.ConfigurationResult result)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            result = null!;
+            if (project == null || string.IsNullOrWhiteSpace(project.FullName)) return false;
+            var solution = GetService(typeof(SVsSolution)) as IVsSolution;
+            if (solution == null || string.IsNullOrWhiteSpace(project.UniqueName)) return false;
+            if (solution.GetProjectOfUniqueName(project.UniqueName, out var hierarchy) != 0 || hierarchy == null)
+                return false;
+            var storage = hierarchy as IVsBuildPropertyStorage;
+            if (storage == null) return false;
+
+            string existing;
+            var hr = storage.GetPropertyValue("SearchPath", string.Empty,
+                (uint)_PersistStorageType.PST_PROJECT_FILE, out existing);
+            if (hr != 0)
+            {
+                try
+                {
+                    existing = Convert.ToString(project.Properties.Item("SearchPath").Value) ?? string.Empty;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+
+            result = IntelliSensePaths.ConfigureLoadedPythonProject(
+                project.FullName, existing, paths, pythonRoot, value =>
+                {
+                    var setResult = storage.SetPropertyValue("SearchPath", string.Empty,
+                        (uint)_PersistStorageType.PST_PROJECT_FILE, value);
+                    if (setResult != 0) Marshal.ThrowExceptionForHR(setResult);
+                });
+            return true;
+        }
+
         private async Task ShowDiagnosticsAsync()
         {
             await LogAsync("\r\n== Rhino Dock diagnostics ==\r\n");
-            await LogAsync("RhinoCode CLI: " + _cli.Executable + "\r\n");
-            foreach (var path in IntelliSensePaths.Discover())
-                await LogAsync("Python search path: " + path + "\r\n");
-            var instances = await _cli.ListInstancesAsync();
-            foreach (var instance in instances)
-                await LogAsync(instance + "\r\n");
-            await LogAsync(instances.Count + " Rhino instance(s) found.\r\n");
+            var environments = await RhinoEnvironmentResolver.DiscoverAsync(_cli);
+            var selected = environments.FirstOrDefault(item => item.Instance.PipeId == _pipeId);
+            await LogAsync("Selected Rhino version: " + FormatVersion(selected?.Version ?? RhinoVersion.Unknown) + "\r\n");
+            await LogAsync("RhinoCode CLI: " + (selected?.CliPath ?? _cli.Executable) + "\r\n");
+            await LogAsync("Resolved Python environment: " + (selected?.PythonRoot ?? IntelliSensePaths.GetPythonRoot(RhinoVersion.Unknown)) + "\r\n");
+            foreach (var environment in environments)
+            {
+                await LogAsync("Rhino " + FormatVersion(environment.Version) + ": " + environment + "\r\n");
+                foreach (var path in environment.IntelliSensePaths)
+                    await LogAsync("Python search path: " + path + "\r\n");
+            }
+            await LogAsync(environments.Count + " Rhino instance(s) found.\r\n");
         }
 
         private async Task ChooseExecutableAsync()
@@ -459,7 +594,7 @@ namespace RhinoVSBridge
             await JoinableTaskFactory.SwitchToMainThreadAsync();
             using (var dialog = new OpenFileDialog
             {
-                Title = "Locate Rhino 8 rhinocode.exe",
+                Title = "Locate Rhino rhinocode.exe",
                 Filter = "Executable (*.exe)|*.exe|All files (*.*)|*.*",
                 CheckFileExists = true,
                 FileName = "rhinocode.exe"
@@ -471,6 +606,17 @@ namespace RhinoVSBridge
                     await LogAsync("RhinoCode CLI: " + _cli.Executable + "\r\n");
                 }
             }
+        }
+
+        private void ApplyEnvironment(RhinoEnvironment environment)
+        {
+            _cli.Executable = environment.CliPath;
+            IntelliSensePaths.SelectedPythonRoot = environment.PythonRoot;
+        }
+
+        private static string FormatVersion(RhinoVersion version)
+        {
+            return version == RhinoVersion.Unknown ? "unknown" : ((int)version).ToString();
         }
 
         private async Task LogAsync(string message)

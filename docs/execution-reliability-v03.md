@@ -33,7 +33,7 @@ so local imports behave like direct script execution.
 ## Streaming and cancellation
 
 Writes to Python `sys.stdout` and `sys.stderr` are mirrored to the JSON-lines
-event file and forwarded to **Output > Rhino VS Bridge** while the script runs.
+event file and forwarded to **Output > Rhino Dock** while the script runs.
 The complete captured streams are still included in the final result.
 
 **Rhino: Cancel Running Script** creates the cancellation sentinel for the

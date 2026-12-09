@@ -113,9 +113,25 @@ namespace RhinoVSBridge
 
         public static string DiscoverExecutable()
         {
-            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            var fullPath = Path.Combine(programFiles, "Rhino 8", "System", "rhinocode.exe");
-            return File.Exists(fullPath) ? fullPath : "rhinocode.exe";
+            return DiscoverInstalledExecutables().FirstOrDefault(File.Exists) ?? "rhinocode.exe";
+        }
+
+        internal static IReadOnlyList<string> DiscoverInstalledExecutables()
+        {
+            var result = new List<string>();
+            foreach (var programFiles in new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+            }.Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                foreach (var major in new[] { 8, 9 })
+                {
+                    var path = Path.Combine(programFiles, "Rhino " + major, "System", "rhinocode.exe");
+                    if (File.Exists(path)) result.Add(path);
+                }
+            }
+            return result;
         }
 
         public async Task<IReadOnlyList<RhinoInstance>> ListInstancesAsync()

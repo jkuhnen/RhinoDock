@@ -2,26 +2,28 @@
 
 # Rhino Dock
 
-**Python Development for Rhino 8 in Visual Studio**
+**Python Development for Rhino 8 and Rhino 9 in Visual Studio**
 
-Rhino Dock connects **full Microsoft Visual Studio 2026** to Rhino 8 for editing and running Rhino Python 3 scripts. It provides PTVS IntelliSense for Rhino APIs, direct execution through RhinoCode, live output, cancellation, execution recovery, and navigation from Python runtime errors to the corresponding source line.
+Rhino Dock connects **full Microsoft Visual Studio 2026** to Rhino 8 and Rhino 9 for editing and running Rhino Python 3 scripts. It detects the running Rhino version, selects the matching RhinoCode CLI, configures Python 3.9/3.13 project IntelliSense paths, and supports instance selection and switching. It also provides live output, cancellation, execution recovery, and navigation from Python runtime errors to the corresponding source line.
 
 > Rhino Dock is for Microsoft Visual Studio, not Visual Studio Code (VS Code).
 
 > **Rename notice:** Rhino Dock was formerly known as **Rhino VS Bridge**. Historical v0.4.0 installers retain their original name and UI labels.
 
-The latest stable release is **[v0.5.5](https://github.com/jkuhnen/RhinoDock/releases/tag/v0.5.5)**. Rhino Dock is also available in the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=jkuhnen.RhinoDock). **v0.6.0 is under development** and adds automatic IntelliSense setup when creating a Rhino Dock Python Project. Breakpoint debugging and `debugpy` integration are not supported.
+The latest stable release is **[v0.5.5](https://github.com/jkuhnen/RhinoDock/releases/tag/v0.5.5)**. Rhino Dock is also available in the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=jkuhnen.RhinoDock). **v0.7.0 is the release candidate** with automatic Rhino 8/9 environment detection and project IntelliSense setup. Breakpoint debugging and `debugpy` integration are not supported.
 
 ## Background and motivation
 
 Inspired by [Jingcheng Chen's RhinoPythonForVS](https://github.com/jingcheng-chen/RhinoPythonForVS), Rhino Dock revisits the idea of developing and running Rhino Python scripts from Visual Studio. Rhino 8's CPython 3 support and RhinoCode scripting infrastructure make a new integration possible: an independent implementation for Visual Studio 2026 that uses RhinoCode instead of the legacy IronPython 2.7 and CodeListener workflow.
 
-## In development for v0.6.0
+## What's new in v0.7.0
 
-- **Automatic IntelliSense for new Rhino Dock projects:** When you create a project from the Rhino Dock Python Project template, the template wizard discovers locally generated Rhino 8 CPython stubs and configures the `.pyproj` search paths **before the project is loaded**.
+- **Automatic Rhino 8/9 detection:** Rhino Dock identifies the actual Rhino process version and selects the matching RhinoCode CLI and Python environment (`py39-rh8` or `py313-rh9`).
+- **Automatic project IntelliSense:** The Rhino Dock Python Project template and existing loaded Python projects receive the matching project-based search paths without external `.pyproj` rewrites.
+- **Instance switching:** Multiple Rhino 8 and Rhino 9 instances can be discovered and selected, with the selected environment updated when switching.
 - Automatically generates the project-local `scriptcontext.pyi` typing shim. No manual IntelliSense menu action or project reload is needed when Rhino's stubs already exist.
 - For existing Python projects, or when Rhino's stubs have not yet been generated, the manual **Tools > Rhino: Configure Project IntelliSense** command remains available.
-- Support for standalone `.py` files without a project remains a separate future enhancement.
+- Standalone `.py` files can still be executed, but IntelliSense requires a Visual Studio Python project because PTVS search paths are project-based.
 
 ## What's new in v0.5.4
 
@@ -34,7 +36,7 @@ Inspired by [Jingcheng Chen's RhinoPythonForVS](https://github.com/jingcheng-che
 
 ## Main features
 
-- Rhino 8 CPython script execution from Visual Studio with **Shift+F2**.
+- Rhino 8 and Rhino 9 CPython script execution from Visual Studio with **Shift+F2**.
 - RhinoCommon, `rhinoscriptsyntax`, and `scriptcontext` IntelliSense through the Microsoft Python development workload.
 - Live standard output and error output in the **Rhino Dock** Output pane.
 - Cooperative cancellation for running scripts.
@@ -44,7 +46,7 @@ Inspired by [Jingcheng Chen's RhinoPythonForVS](https://github.com/jingcheng-che
 
 ## Download
 
-Download `RhinoDock-v0.5.5.vsix` from the [latest stable GitHub Release](https://github.com/jkuhnen/RhinoDock/releases/tag/v0.5.5), or install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=jkuhnen.RhinoDock). The archived [v0.4.0 release](https://github.com/jkuhnen/RhinoDock/releases/tag/v0.4.0) remains available for reference.
+For the 0.7.0 release candidate, use the generated `RhinoDock-v0.7.0.vsix` artifact. Stable users can download `RhinoDock-v0.5.5.vsix` from the [latest stable GitHub Release](https://github.com/jkuhnen/RhinoDock/releases/tag/v0.5.5), or install the Marketplace version. The archived [v0.4.0 release](https://github.com/jkuhnen/RhinoDock/releases/tag/v0.4.0) remains available for reference.
 
 The VSIX is currently unsigned, so Visual Studio or Windows may warn about an unknown publisher. Download installers only from the official repository's Releases page.
 
@@ -52,10 +54,10 @@ The VSIX is currently unsigned, so Visual Studio or Windows may warn about an un
 
 No Visual Studio extension-development experience is required.
 
-1. Install **Visual Studio 2026** with the **Python development** workload, and install **Rhino 8**.
-2. Install from the Visual Studio Marketplace, or download `RhinoDock-v0.5.5.vsix`, close Visual Studio, run the VSIX installer, and restart Visual Studio.
+1. Install **Visual Studio 2026** with the **Python development** workload, and install Rhino 8, Rhino 9, or both.
+2. Install from the Visual Studio Marketplace, or download the `RhinoDock-v0.7.0.vsix` release artifact, close Visual Studio, run the VSIX installer, and restart Visual Studio.
 3. Start Rhino, open Rhino's **ScriptEditor** once, then run `StartScriptServer` in Rhino's command line. Keep Rhino open.
-4. Create a **Rhino Dock Python Project** using **File > New > Project**. In v0.6.0 and later, IntelliSense paths are configured automatically if Rhino's stubs have already been generated. For older releases or existing Python projects, choose **Tools > Rhino: Configure Project IntelliSense** and reload the project if Visual Studio asks.
+4. Create a **Rhino Dock Python Project** using **File > New > Project**. IntelliSense paths are selected automatically for Rhino 8 or Rhino 9. Existing Python projects are updated through Visual Studio's project system when the selected Rhino instance changes.
 5. Open a `.py` file and press **Shift+F2** to run it in Rhino.
 
 A minimal RhinoCommon example:
@@ -74,12 +76,12 @@ Execution messages and Python output appear under **View > Output**; select **Rh
 
 During verified first-run testing, IntelliSense became available after **Rhino: Configure Project IntelliSense** and the first Shift+F2 execution. Running a script is not intended to be a technical prerequisite for IntelliSense; if completions do not appear immediately, follow the troubleshooting steps below.
 
-`CodeListener` is not required. Rhino Dock uses Rhino 8's official RhinoCode command-line interface.
+`CodeListener` is not required. Rhino Dock uses the official RhinoCode command-line interface installed with Rhino 8 or Rhino 9.
 
 ## Requirements
 
 - Microsoft Visual Studio 2026 with the **Python development** workload.
-- Rhino 8.11 or later; the stable release was manually verified with Rhino 8.36.
+- Rhino 8.11 or later, Rhino 9, or both; Rhino 8 and Rhino 9 execution were manually verified with Visual Studio 2026.
 - Rhino's ScriptServer running in the Rhino instance that should execute the script.
 - A Visual Studio Python project for project-level IntelliSense configuration.
 
@@ -114,7 +116,8 @@ Check the Rhino Dock Output pane. The extension deliberately blocks overlapping 
 - Cancellation is cooperative and cannot interrupt code that does not yield control in Rhino.
 - A genuinely unresolved Rhino execution remains blocked to prevent accidental overlap.
 - The publisher is unsigned, so the installer displays a warning.
-- The first stable release has been manually verified with Visual Studio 2026 and Rhino 8.36; other combinations require independent testing.
+- Standalone `.py` execution is supported, but IntelliSense requires a Python project.
+- A Rhino 8 ScriptServer startup timeout can occur intermittently after Rhino has been running for a long time. Rhino Dock preserves the uncertain execution state and prevents overlap; restarting Rhino 8 and starting ScriptServer again is the safe recovery when the connection is confirmed stale.
 
 ## Documentation
 

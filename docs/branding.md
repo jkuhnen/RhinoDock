@@ -1,9 +1,9 @@
 # Rhino Dock branding and rename
 
-**Rhino Dock** (formerly Rhino VS Bridge) connects Microsoft Visual Studio's Python development tools to Rhino 8 through RhinoCode, with script execution, IntelliSense, output, cancellation and error navigation.
+**Rhino Dock** (formerly Rhino VS Bridge) connects Microsoft Visual Studio 2026's Python development tools to Rhino 8 and Rhino 9 through RhinoCode, with automatic version detection, project IntelliSense, script execution, output, cancellation and error navigation.
 
 - Public product name: **Rhino Dock**
-- Descriptor: *Python Development for Rhino 8 in Visual Studio*
+- Descriptor: *Python Development for Rhino 8 and Rhino 9 in Visual Studio 2026*
 - Image mark: `assets/branding/rhino-dock-icon.svg` (the original trion circular mark, vectorized from the provided reference)
 - Wordmark: none; render **Rhino Dock** as regular text.
 
