@@ -50,6 +50,10 @@ For the 0.7.0 release candidate, use the generated `RhinoDock-v0.7.0.vsix` artif
 
 The VSIX is currently unsigned, so Visual Studio or Windows may warn about an unknown publisher. Download installers only from the official repository's Releases page.
 
+## Visual Studio menu
+
+Rhino Dock groups its commands under **Extensions > Rhino Dock**. Use **Getting Started...** for a short built-in, offline quick start or **About Rhino Dock...** for project links. The `Shift+F2` shortcut continues to run the active Python script. This menu organization is proposed for the next update (not part of Marketplace v0.7.0).
+
 ## Quick Start
 
 No Visual Studio extension-development experience is required.

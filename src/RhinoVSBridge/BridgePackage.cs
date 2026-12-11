@@ -52,6 +52,8 @@ namespace RhinoVSBridge
             Register(commands, 0x0103, ShowDiagnosticsAsync);
             Register(commands, 0x0104, ChooseExecutableAsync);
             Register(commands, 0x0105, CancelActiveAsync);
+            Register(commands, 0x0106, GettingStartedAsync);
+            Register(commands, 0x0107, AboutRhinoDockAsync);
             AttachProjectEvents();
             QueueProjectConfiguration();
 
@@ -80,6 +82,33 @@ namespace RhinoVSBridge
                     }
                 });
             }, new CommandID(CommandSet, id)));
+        }
+
+        private async Task GettingStartedAsync()
+        {
+            await JoinableTaskFactory.SwitchToMainThreadAsync();
+            MessageBox.Show(
+                "1. Open Rhino 8 or Rhino 9, open ScriptEditor once, and run StartScriptServer in Rhino.\r\n\r\n" +
+                "2. In Visual Studio, create a Rhino Dock Python Project (File > New > Project), or open an existing Python project.\r\n\r\n" +
+                "3. Select the target with Extensions > Rhino Dock > Rhino: Select Instance.\r\n\r\n" +
+                "4. Open a .py file and press Shift+F2 to run it in the selected Rhino instance.\r\n\r\n" +
+                "Results: View > Output > Rhino Dock. Python errors: View > Error List.\r\n" +
+                "IntelliSense: configured automatically for Python projects; use Configure Project IntelliSense if needed.\r\n\r\n" +
+                "Source and full documentation: github.com/jkuhnen/RhinoDock",
+                "Rhino Dock - Getting Started",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private async Task AboutRhinoDockAsync()
+        {
+            await JoinableTaskFactory.SwitchToMainThreadAsync();
+            MessageBox.Show(
+                "Rhino Dock\r\n\r\n" +
+                "Python development for Rhino 8 and Rhino 9 in Microsoft Visual Studio.\r\n\r\n" +
+                "Open-source (MIT): github.com/jkuhnen/RhinoDock\r\n" +
+                "Visual Studio Marketplace: marketplace.visualstudio.com/items?itemName=jkuhnen.RhinoDock",
+                "About Rhino Dock",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private async Task RunActiveAsync()
@@ -160,7 +189,7 @@ namespace RhinoVSBridge
                 try
                 {
                     await LogAsync($"\r\n=== Running {file} ===\r\nTarget: {target}\r\n" +
-                        (canCancel ? "Use Tools > Rhino: Cancel Running Script to request cooperative cancellation.\r\n" :
+                        (canCancel ? "Use Extensions > Rhino Dock > Rhino: Cancel Running Script to request cooperative cancellation.\r\n" :
                         "Legacy .py2 execution cannot be cancelled safely by Rhino Dock.\r\n"));
                     var result = await _cli.RunScriptAsync(file, pipeId,
                         output => LogAsync(output.Text), execution.Cancellation.Token);
