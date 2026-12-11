@@ -103,7 +103,7 @@ namespace RhinoVSBridge
         {
             await JoinableTaskFactory.SwitchToMainThreadAsync();
             MessageBox.Show(
-                "Rhino Dock 0.7.0\r\n\r\n" +
+                "Rhino Dock\r\n\r\n" +
                 "Python development for Rhino 8 and Rhino 9 in Microsoft Visual Studio.\r\n\r\n" +
                 "Open-source (MIT): github.com/jkuhnen/RhinoDock\r\n" +
                 "Visual Studio Marketplace: marketplace.visualstudio.com/items?itemName=jkuhnen.RhinoDock",
