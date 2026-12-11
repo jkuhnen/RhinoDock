@@ -3,9 +3,24 @@
   <Extern href="stdidcmd.h" />
   <Extern href="vsshlids.h" />
   <Commands package="guidRhinoVSBridgePackage">
+    <Menus>
+      <Menu guid="guidRhinoVSBridgeCmdSet" id="RhinoDockMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidRhinoVSBridgeCmdSet" id="RhinoDockMenuAnchor" />
+        <Strings>
+          <ButtonText>Rhino Dock</ButtonText>
+          <CommandName>RhinoVSBridge.Menu</CommandName>
+        </Strings>
+      </Menu>
+    </Menus>
     <Groups>
-      <Group guid="guidRhinoVSBridgeCmdSet" id="RhinoGroup" priority="0x0800">
-        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS" />
+      <Group guid="guidRhinoVSBridgeCmdSet" id="RhinoDockMenuAnchor" priority="0x0800">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_EXTENSIONS" />
+      </Group>
+      <Group guid="guidRhinoVSBridgeCmdSet" id="RhinoGroup" priority="0x0100">
+        <Parent guid="guidRhinoVSBridgeCmdSet" id="RhinoDockMenu" />
+      </Group>
+      <Group guid="guidRhinoVSBridgeCmdSet" id="RhinoHelpGroup" priority="0x0200">
+        <Parent guid="guidRhinoVSBridgeCmdSet" id="RhinoDockMenu" />
       </Group>
     </Groups>
     <Buttons>
@@ -51,6 +66,20 @@
           <CommandName>RhinoVSBridge.ChooseRhinoCodeExecutable</CommandName>
         </Strings>
       </Button>
+      <Button guid="guidRhinoVSBridgeCmdSet" id="GettingStarted" priority="0x0100" type="Button">
+        <Parent guid="guidRhinoVSBridgeCmdSet" id="RhinoHelpGroup" />
+        <Strings>
+          <ButtonText>Getting Started...</ButtonText>
+          <CommandName>RhinoVSBridge.GettingStarted</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidRhinoVSBridgeCmdSet" id="AboutRhinoDock" priority="0x0200" type="Button">
+        <Parent guid="guidRhinoVSBridgeCmdSet" id="RhinoHelpGroup" />
+        <Strings>
+          <ButtonText>About Rhino Dock...</ButtonText>
+          <CommandName>RhinoVSBridge.About</CommandName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
   <KeyBindings>
@@ -59,6 +88,9 @@
   <Symbols>
     <GuidSymbol name="guidRhinoVSBridgePackage" value="{e58ce92e-c24c-423e-aa69-8f5e51b71914}" />
     <GuidSymbol name="guidRhinoVSBridgeCmdSet" value="{55ec8c08-a567-4509-af25-8c2912f0516f}">
+      <IDSymbol name="RhinoDockMenuAnchor" value="0x1021" />
+      <IDSymbol name="RhinoDockMenu" value="0x1022" />
+      <IDSymbol name="RhinoHelpGroup" value="0x1023" />
       <IDSymbol name="RhinoGroup" value="0x1020" />
       <IDSymbol name="RunActive" value="0x0100" />
       <IDSymbol name="SelectInstance" value="0x0101" />
@@ -66,6 +98,8 @@
       <IDSymbol name="ShowDiagnostics" value="0x0103" />
       <IDSymbol name="ChooseExecutable" value="0x0104" />
       <IDSymbol name="CancelActive" value="0x0105" />
+      <IDSymbol name="GettingStarted" value="0x0106" />
+      <IDSymbol name="AboutRhinoDock" value="0x0107" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>
